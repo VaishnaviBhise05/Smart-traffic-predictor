@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Traffic Predictor</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui;max-width:720px;margin:auto;padding:16px}
+select,input,button{font:inherit;padding:6px;margin:0 6px 8px 0}.row{display:grid;grid-template-columns:130px 1fr 50px;gap:8px;margin:6px 0}
+.chart{display:flex;align-items:flex-end;gap:2px;height:90px;margin-bottom:16px}.chart i{flex:1}meter{width:100%;height:20px}</style>
+<h1>Smart Traffic Predictor</h1>
+<h2>Live traffic now</h2><div id="live" aria-live="polite"></div>
+<h2>Forecast</h2>
+<select id="weekend"><option value="0">Weekday</option><option value="1">Weekend</option></select>
+<select id="hour"></select>
+<select id="rain"><option value="0">Clear</option><option value="1">Rain</option></select>
+<select id="event"><option value="0">No event</option><option value="1">Event</option></select>
+<div id="out"></div><p id="info"></p>
+<h2>Add real data</h2>
+<p>Report congestion for the day, hour, weather and event selected above.</p>
+<select id="road"></select><input id="level" type="number" min="0" max="100" placeholder="Congestion %"><button id="save">Save reading</button>
+<p><input id="file" type="file" accept=".csv"><button id="up">Upload CSV</button><button id="train">Retrain model</button></p>
+<p id="msg" role="status"></p>
+<script>
+const $=id=>document.getElementById(id),color=v=>v<.4?"#1f9d63":v<.7?"#e3a008":"#d64545";
+for(let h=0;h<24;h++)$("hour").add(new Option(h+":00",h));$("hour").value=9;
+async function api(url,opt){const r=await fetch(url,opt),j=await r.json();if(!r.ok)throw Error(JSON.stringify(j.detail));return j}
+async function draw(){
+ const d=await api(`/api/forecast?weekend=${$("weekend").value}&rain=${$("rain").value}&event=${$("event").value}`),h=+$("hour").value;
+ $("out").innerHTML=d.roads.map(r=>`<div class="row"><b>${r.name}</b><meter value="${r.hours[h]}" low=".4" high=".7" optimum="0"></meter><span>${Math.round(r.hours[h]*100)}%</span></div><div class="chart">${r.hours.map((v,i)=>`<i title="${i}:00" style="height:${v*100}%;background:${color(v)};opacity:${i==h?1:.5}"></i>`).join("")}</div>`).join("");
+ if(!$("road").length)d.roads.forEach((r,i)=>$("road").add(new Option(r.name,i)));
+ const m=d.model;$("info").textContent=`Model trained on ${m.rows} ${m.source} rows, average error ${m.error_points} points. Real readings stored: ${m.real_rows} at last training (4000 needed).`;
+}
+const run=f=>async()=>{try{$("msg").textContent=await f();await draw()}catch(e){$("msg").textContent=e.message}};
+["weekend","hour","rain","event"].forEach(i=>$(i).onchange=run(async()=>""));
+$("save").onclick=run(async()=>{if($("level").value==="")return"Enter a congestion % first.";
+ const o={road:+$("road").value,congestion:$("level").value/100};["weekend","hour","rain","event"].forEach(k=>o[k]=+$(k).value);
+ await api("/api/observations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)});return"Reading saved."});
+$("up").onclick=run(async()=>{if(!$("file").files[0])return"Choose a CSV file first.";const f=new FormData();f.append("file",$("file").files[0]);return(await api("/api/upload",{method:"POST",body:f})).saved+" rows saved."});
+$("train").onclick=run(async()=>{await api("/api/train",{method:"POST"});return"Model retrained."});
+run(async()=>"")();
+async function showLive(){
+ try{const d=await api("/api/live");
+  $("live").innerHTML=d.roads.map(r=>`<div class="row"><b>${r.name}</b><meter value="${r.level}" low=".4" high=".7" optimum="0"></meter><span>${Math.round(r.level*100)}%</span></div><small>${r.speed} km/h now, ${r.free} km/h when clear${r.rain?", raining":""}</small>`).join("")
+  +`<p>${d.error||(d.updated?"Updated "+new Date(d.updated).toLocaleTimeString():"Waiting for the first reading.")}</p>`;
+ }catch(e){$("live").textContent="Cannot reach the server."}
+}
+showLive();setInterval(showLive,60000);
+</script></html>
