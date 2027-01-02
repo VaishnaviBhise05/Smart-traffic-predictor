@@ -1,5 +1,7 @@
 # Smart Traffic Predictor
 
+![Python](https://img.shields.io/badge/Python-3776AB) ![FastAPI](https://img.shields.io/badge/FastAPI-009688) ![SQLite](https://img.shields.io/badge/SQLite-003B57) ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E)
+
 Live traffic monitoring and congestion forecasting app built with Python, FastAPI, SQLite, scikit-learn and the TomTom Traffic API.
 
 ![Smart Traffic Predictor](app-full.png)
@@ -9,6 +11,54 @@ Live traffic monitoring and congestion forecasting app built with Python, FastAP
 - 24-hour forecast by weekday or weekend, rain and local events
 - Manual readings and CSV upload
 - Model retraining from the web page, plus about once a day while live polling runs
+
+## Tech stack
+| Layer | Technology |
+|---|---|
+| Frontend | HTML, CSS, JavaScript |
+| Backend | Python, FastAPI, Uvicorn |
+| Database | SQLite |
+| Machine learning | scikit-learn (random forest) |
+| Live data | TomTom Traffic API, Open-Meteo |
+
+## Architecture
+```mermaid
+flowchart LR
+    T[TomTom Traffic API] --> C[Live collector]
+    W[Open-Meteo] --> C
+    C --> D[(SQLite)]
+    U[Manual and CSV input] --> A[FastAPI backend]
+    A --> D
+    D --> M[Random forest model]
+    M --> A
+    C --> A
+    A <--> F[Web dashboard]
+```
+
+## Data flow
+```mermaid
+sequenceDiagram
+    participant S as Server
+    participant E as External APIs
+    participant DB as SQLite
+    participant B as Browser
+    loop Every 10 minutes
+        S->>E: Request speed and rain
+        E-->>S: Current readings
+        S->>DB: Store readings
+    end
+    loop Every minute
+        B->>S: GET /api/live
+        S-->>B: Latest congestion
+    end
+```
+
+## Congestion levels
+| Colour in forecast chart | Congestion |
+|---|---|
+| 🟢 Green | Below 40% |
+| 🟡 Amber | 40% to 69% |
+| 🔴 Red | 70% and above |
 
 ## How it works
 1. The server reads road speeds from TomTom and rain from Open-Meteo.
