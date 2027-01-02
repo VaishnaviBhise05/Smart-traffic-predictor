@@ -4,13 +4,20 @@
 
 Live traffic monitoring and congestion forecasting app built with Python, FastAPI, SQLite, scikit-learn and the TomTom Traffic API.
 
-![Smart Traffic Predictor](app-full.png)
+![Smart Traffic Predictor](images/01-full-page.png)
 
 ## Features
 - Live congestion for four roads, collected every 10 minutes
 - 24-hour forecast by weekday or weekend, rain and local events
 - Manual readings and CSV upload
-- Model retraining from the web page, plus about once a day while live polling runs
+- Model retraining from the web page, plus about once a day during live polling
+
+## Screenshots
+Forecasts shown here use simulated data.
+
+| Weekday morning | Weekend evening | Rain and event |
+|---|---|---|
+| ![Weekday](images/02-weekday-morning.png) | ![Weekend](images/03-weekend-evening.png) | ![Rain and event](images/04-rain-and-event.png) |
 
 ## Tech stack
 | Layer | Technology |
@@ -53,50 +60,39 @@ sequenceDiagram
     end
 ```
 
-## Congestion levels
+## How it works
+Congestion is `1 - current speed / free-flow speed` (a closed road counts as 100%). A random forest model forecasts it for each road and hour.
+
+The forecast starts on simulated data. It switches to real data at the first retrain after 4,000 real readings (about a week of nonstop polling). The simulated error figure says nothing about real-road accuracy.
+
 | Colour in forecast chart | Congestion |
 |---|---|
 | 🟢 Green | Below 40% |
 | 🟡 Amber | 40% to 69% |
 | 🔴 Red | 70% and above |
 
-## How it works
-1. The server reads road speeds from TomTom and rain from Open-Meteo.
-2. Congestion is calculated as `1 - current speed / free-flow speed` (a closed road counts as 100%).
-3. Readings are stored in SQLite.
-4. A random forest model forecasts congestion for each road and hour.
-
-**Note:** the forecast starts on simulated data. It switches to real data at the first retrain after 4,000 real readings (about a week of nonstop polling). The error shown on the page is measured on the same kind of data the model was trained on, so the simulated figure says nothing about real-road accuracy.
-
-## Requirements
-- Python 3.10 or newer
-- A TomTom API key with the Traffic API enabled
-
 ## Setup
-### 1. Install
+Requires Python 3.10 or newer and a TomTom API key with the Traffic API enabled.
+
+Edit `points.json` with the name, latitude and longitude of your four roads.
+
 Windows (PowerShell):
 
-    python -m venv venv
-    .\venv\Scripts\python -m pip install -r requirements.txt
+```powershell
+python -m venv venv
+.\venv\Scripts\python -m pip install -r requirements.txt
+$env:TOMTOM_KEY="your_key_here"
+.\venv\Scripts\python -m uvicorn app:app
+```
 
 Mac or Linux:
 
-    python3 -m venv venv
-    ./venv/bin/python -m pip install -r requirements.txt
-
-### 2. Choose your roads
-Edit `points.json` with the name, latitude and longitude of four roads.
-
-### 3. Set the key and run
-Windows (PowerShell):
-
-    $env:TOMTOM_KEY="your_key_here"
-    .\venv\Scripts\python -m uvicorn app:app
-
-Mac or Linux:
-
-    export TOMTOM_KEY="your_key_here"
-    ./venv/bin/python -m uvicorn app:app
+```bash
+python3 -m venv venv
+./venv/bin/python -m pip install -r requirements.txt
+export TOMTOM_KEY="your_key_here"
+./venv/bin/python -m uvicorn app:app
+```
 
 Open http://127.0.0.1:8000. Without a key, only the simulated forecast is shown. Never commit your key.
 
@@ -112,19 +108,21 @@ Interactive documentation is at `/docs`.
 | POST | `/api/train` | Retrain the model |
 
 ## CSV format
-
-    road,weekend,hour,rain,event,congestion
-    0,0,9,0,0,0.72
-
+```
+road,weekend,hour,rain,event,congestion
+0,0,9,0,0,0.72
+```
 `road` is 0 to 3 (order in `points.json`), `hour` is 0 to 23, `congestion` is 0 to 1, and the other fields are 0 or 1.
 
 ## Project structure
-
-    app.py             Backend API and model
-    live.py            Live data collection
-    points.json        Road locations
-    static/index.html  Web page
-    requirements.txt   Dependencies
+```
+app.py             Backend API and model
+live.py            Live data collection
+points.json        Road locations
+static/index.html  Web page
+requirements.txt   Dependencies
+images/            README images
+```
 
 ## Limitations
 - No login, so do not expose it publicly as it is
